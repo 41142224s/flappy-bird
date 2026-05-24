@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>Flappy Bird：健康知識生存戰</title>
+    <style>
+        body { text-align: center; background-color: #2c3e50; font-family: 'Segoe UI', sans-serif; margin: 0; overflow: hidden; }
+        canvas { background-color: #70c5ce; display: block; margin: 20px auto; border: 5px solid #fff; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        
+        .game-container { position: relative; width: 410px; margin: 0 auto; }
+
+        #quiz-container, #rules-container {
+            display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: white; padding: 30px; border-radius: 15px; box-shadow: 0 0 30px rgba(0,0,0,0.8); z-index: 10; width: 340px;
+        }
+        #timer { font-size: 24px; font-weight: bold; color: #e74c3c; margin-bottom: 10px; }
+        #question { font-size: 18px; color: #2c3e50; line-height: 1.5; margin-bottom: 20px; }
+        
+        .opt-btn { padding: 12px 35px; margin: 10px 15px; cursor: pointer; border: none; border-radius: 8px; color: white; font-size: 22px; font-weight: bold; width: 100px; }
+        #opt0 { background: #2ecc71; }
+        #opt0:hover { background: #27ae60; }
+        #opt1 { background: #e74c3c; }
+        #opt1:hover { background: #c0392b; }
+        
+        #canvas-rules-btn {
+            display: none; position: absolute; top: 350px; left: 50%; transform: translateX(-50%);
+            padding: 10px 25px; color: white; border: none; border-radius: 25px;
+            font-size: 16px; font-weight: bold; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.4); z-index: 5;
+            background: #2980b9;
+        }
+        #canvas-rules-btn:hover { background: #3498db; }
+
+        .game-over-btn {
+            display: none; position: absolute; left: 50%; transform: translateX(-50%);
+            padding: 12px 30px; color: white; border: none; border-radius: 25px;
+            font-size: 18px; font-weight: bold; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.4); z-index: 5;
+            white-space: nowrap;
+        }
+        /* GAME OVER 三顆按鈕位置：排行榜330、錯題400、重新470 */
+        #canvas-leaderboard-btn { top: 330px; background: #9b59b6; }
+        #canvas-leaderboard-btn:hover { background: #8e44ad; }
+        #canvas-review-btn { top: 400px; background: #e67e22; }
+        #canvas-review-btn:hover { background: #d35400; }
+        #canvas-restart-btn { top: 470px; background: #2ecc71; }
+        #canvas-restart-btn:hover { background: #27ae60; }
+        
+        #review-container {
+            display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: #f8f9fa; padding: 25px; border-radius: 15px; box-shadow: 0 0 30px rgba(0,0,0,0.8); z-index: 20;
+            width: 380px; max-height: 420px; overflow-y: auto; text-align: left;
+        }
+        .close-btn { background: #7f8c8d; color: white; padding: 10px 20px; border: none; border-radius: 5px; font-weight: bold; cursor: pointer; width: 100%; margin-top: 15px; }
+        .close-btn:hover { background: #616a6b; }
+        
+        .wrong-item { background: #fce4d6; padding: 12px; border-left: 5px solid #e67e22; margin-bottom: 12px; border-radius: 3px; line-height: 1.4; }
+        
+        .rules-content { text-align: left; color: #34495e; line-height: 1.6; font-size: 15px; }
+        .rules-content ul { padding-left: 20px; margin: 10px 0; }
+
+        #name-container {
+            display: block; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: white; padding: 30px; border-radius: 15px; box-shadow: 0 0 30px rgba(0,0,0,0.8); z-index: 30; width: 300px; text-align: center;
+        }
+        #name-input {
+            width: 100%; padding: 10px; font-size: 18px; border: 2px solid #3498db; border-radius: 8px;
+            box-sizing: border-box; margin: 15px 0; text-align: center;
+        }
+        #name-confirm-btn {
+            background: #2ecc71; color: white; border: none; border-radius: 8px;
+            padding: 12px 30px; font-size: 18px; font-weight: bold; cursor: pointer; width: 100%;
+        }
+        #name-confirm-btn:hover { background: #27ae60; }
+
+        #leaderboard-container {
+            display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: #1a1a2e; padding: 25px; border-radius: 15px; box-shadow: 0 0 30px rgba(0,0,0,0.9); z-index: 25;
+            width: 360px; max-height: 480px; overflow-y: auto; text-align: left;
+        }
+        .lb-title { text-align: center; color: #f1c40f; font-size: 22px; font-weight: bold; margin: 0 0 15px 0; }
+        .lb-row { display: flex; align-items: center; padding: 10px 12px; border-radius: 8px; margin-bottom: 8px; font-size: 15px; }
+        .lb-row.rank-1 { background: linear-gradient(135deg, #f39c12, #f1c40f); color: #1a1a2e; font-weight: bold; }
+        .lb-row.rank-2 { background: linear-gradient(135deg, #7f8c8d, #95a5a6); color: white; font-weight: bold; }
+        .lb-row.rank-3 { background: linear-gradient(135deg, #cd7f32, #d4956b); color: white; font-weight: bold; }
+        .lb-row.rank-other { background: rgba(255,255,255,0.08); color: #ecf0f1; }
+        .lb-row.lb-current { border: 2px solid #2ecc71; }
+        .lb-rank { width: 32px; font-size: 18px; text-align: center; }
+        .lb-name { flex: 1; padding: 0 10px; }
+        .lb-score { font-weight: bold; min-width: 55px; text-align: right; }
+        .lb-correct { font-size: 13px; opacity: 0.8; min-width: 70px; text-align: right; }
+        .lb-date { font-size: 12px; opacity: 0.6; min-width: 75px; text-align: right; }
+        .lb-empty { text-align: center; color: #7f8c8d; padding: 20px; }
+        .lb-close-btn { background: #7f8c8d; color: white; padding: 10px 20px; border: none; border-radius: 5px; font-weight: bold; cursor: pointer; width: 100%; margin-top: 15px; }
+        .lb-close-btn:hover { background: #616a6b; }
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        <canvas id="gameCanvas" width="400" height="600"></canvas>
+        
+        <button id="canvas-rules-btn" onclick="openRules()">📋 遊戲規則</button>
+
+        <button id="canvas-leaderboard-btn" class="game-over-btn" onclick="showLeaderboard(true)">🏆 排行榜</button>
+        <button id="canvas-review-btn" class="game-over-btn" onclick="showReview()">📝 錯題複習</button>
+        <button id="canvas-restart-btn" class="game-over-btn" onclick="restartGame()">🔄 重新挑戰</button>
+    </div>
+
+    <div id="name-container">
+        <h3 style="color: #2c3e50; margin-top: 0;">🎮 健康知識生存戰</h3>
+        <p style="color: #7f8c8d; font-size: 15px; margin: 0;">請輸入你的名字以記錄分數</p>
+        <input id="name-input" type="text" maxlength="12" placeholder="輸入名字（最多12字）" />
+        <button id="name-confirm-btn" onclick="confirmName()">確認，開始挑戰！</button>
+    </div>
+
+    <div id="rules-container">
+        <h3 style="color: #2c3e50; margin-top: 0; text-align: center;">📋 遊戲生存規則</h3>
+        <div class="rules-content">
+            <p>歡迎挑戰健康知識生存戰！請閱讀以下規則：</p>
+            <ul>
+                <li><b>操作方式</b>：按 <b>空白鍵 (Space)</b> 或 <b>點擊畫布</b> 可以讓小鳥向上飛。</li>
+                <li><b>生存血量</b>：初始擁有 <b>5 點生命值（❤️）</b>，撞到水管、地形或答錯問題會扣 1 點。</li>
+                <li><b>健康問答（橘方塊 ❓）</b>：吃到後會觸發是非題，必須在 <b>10 秒內</b> 作答。答對可獲得 <b>+5 分</b>與<b>短暫無敵發光時間</b>，答錯或超時會扣血。</li>
+                <li><b>補血道具（愛心 ❤️）</b>：吃到可<b>恢復 1 點生命值</b>（上限 5 點）。若血量已滿，吃到愛心可獲得額外 <b>+3 分</b>。</li>
+                <li><b>難度提升</b>：遊戲初始速度為 2。每成功飛過 <b>10 根水管柱子</b>，遊戲前進速度就會階梯式加快 0.5！越往後挑戰性越高！</li>
+                <li><b>時間限制</b>：每局遊戲共 <b>1 分鐘</b>，左下角顯示倒計時，時間到立即結算！</li>
+                <li><b>地形限制</b>：除了水管外，<b>撞到地面</b>也會導致遊戲立即結束。</li>
+            </ul>
+        </div>
+        <button class="close-btn" style="background: #2ecc71;" onclick="closeRules()">確認並返回</button>
+    </div>
+
+    <div id="quiz-container">
+        <div id="timer">倒數：10s</div>
+        <div id="question">問題載入中...</div>
+        <div id="options">
+            <button onclick="checkAnswer(0)" id="opt0" class="opt-btn">O</button>
+            <button onclick="checkAnswer(1)" id="opt1" class="opt-btn">X</button>
+        </div>
+    </div>
+
+    <div id="review-container">
+        <h3 style="text-align: center; color: #2c3e50; margin-top: 0;">📝 本次錯題觀念複習</h3>
+        <div id="review-content"></div>
+        <button class="close-btn" onclick="closeReview()">關閉複習</button>
+    </div>
+
+    <div id="leaderboard-container">
+        <h3 class="lb-title">🏆 歷史排行榜(Top 50)</h3>
+        <div id="leaderboard-content"></div>
+        <button class="lb-close-btn" onclick="closeLeaderboard()">關閉排行榜</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+        const quizContainer = document.getElementById("quiz-container");
+        const rulesContainer = document.getElementById("rules-container");
+        const reviewContainer = document.getElementById("review-container");
+        const reviewContent = document.getElementById("review-content");
+        const nameContainer = document.getElementById("name-container");
+        const leaderboardContainer = document.getElementById("leaderboard-container");
+        const canvasRulesBtn = document.getElementById("canvas-rules-btn");
+        const canvasReviewBtn = document.getElementById("canvas-review-btn");
+        const canvasRestartBtn = document.getElementById("canvas-restart-btn");
+        const canvasLeaderboardBtn = document.getElementById("canvas-leaderboard-btn");
+
+        // 玩家名字
+        let playerName = "";
+        let isEnteringName = true;
+
+        let gameStarted = false, gamePaused = false, gameOver = false, isReviewing = false, isViewingRules = false, isViewingLeaderboard = false;
+        let score = 0, correctCount = 0, frame = 0;
+        
+        // ★ 新增獨立的水管計數器，專門用來計算速度
+        let pipeCount = 0; 
+
+        let lives = 5; 
+        const maxLives = 5; 
+        let invincible = 0;
+        let isGoldenGlow = false;
+        let gameSpeed = 2;  
+        
+        let feedbackText = ""; 
+        let feedbackColor = "";
+        let feedbackTimer = 0; 
+        let countdownActive = false;
+        let countdownNumber = 3;
+        let countdownTimerId = null;
+
+        const GAME_TIME_LIMIT = 60; 
+        let gameTimeLeft = GAME_TIME_LIMIT;
+        let gameTimerId = null;
+
+        let quizTimer = null;
+        let timeLeft = 10;
+        let wrongQuestions = [];
+        let currentQuestionObj = null;
+
+        let bird = { x: 50, y: 300, w: 30, h: 30, gravity: 0.6, lift: -9, velocity: 0 };
+        let pipes = [], items = [];
+
+        // ===== 排行榜儲功能 =====
+        const LEADERBOARD_KEY = "flappy_health_leaderboard_v2";
+
+        function getLeaderboard() {
+            try {
+                const data = localStorage.getItem(LEADERBOARD_KEY);
+                return data ? JSON.parse(data) : [];
+            } catch(e) {
+                return [];
+            }
+        }
+
+        function saveScore(name, scoreVal, correct) {
+            let lb = getLeaderboard();
+            lb.push({ name, score: scoreVal, correct, date: new Date().toLocaleDateString('zh-TW') });
+            lb.sort((a, b) => b.score - a.score || b.correct - a.correct);
+            lb = lb.slice(0, 50);
+            try {
+                localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(lb));
+            } catch(e) {}
+            return lb;
+        }
+
+        function showLeaderboard(fromGameOver) {
+            isViewingLeaderboard = true;
+            const lb = getLeaderboard();
+            const content = document.getElementById("leaderboard-content");
+            
+            if (lb.length === 0) {
+                content.innerHTML = '<div class="lb-empty">尚無記錄，快來成為第一名！</div>';
+            } else {
+                let currentIdx = -1;
+                if (fromGameOver) {
+                    currentIdx = lb.findIndex(e => e.name === playerName && e.score === score && e.correct === correctCount);
+                }
+                content.innerHTML = lb.map((entry, i) => {
+                    const rankClass = i === 0 ? 'rank-1' : i === 1 ? 'rank-2' : i === 2 ? 'rank-3' : 'rank-other';
+                    const rankIcon = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i+1}`;
+                    const isCurrent = (i === currentIdx);
+                    return `<div class="lb-row ${rankClass} ${isCurrent ? 'lb-current' : ''}">
+                        <span class="lb-rank">${rankIcon}</span>
+                        <span class="lb-name">${entry.name}</span>
+                        <span class="lb-score">${entry.score}分</span>
+                        <span class="lb-correct">✅${entry.correct}題</span>
+                        <span class="lb-date">${entry.date || ''}</span>
+                    </div>`;
+                }).join('');
+            }
+            leaderboardContainer.style.display = "block";
+        }
+
+        function closeLeaderboard() {
+            leaderboardContainer.style.display = "none";
+            isViewingLeaderboard = false;
+        }
+
+        // 名字輸入確認
+        function confirmName() {
+            const input = document.getElementById("name-input").value.trim();
+            playerName = input || "匿名玩家";
+            nameContainer.style.display = "none";
+            isEnteringName = false;
+            isViewingRules = true;
+            rulesContainer.style.display = "block";
+        }
+
+        document.getElementById("name-input").addEventListener("keydown", (e) => {
+            if (e.key === "Enter") confirmName();
+        });
+
+        const originalQuestions = [
+            { q: "為了減肥，不吃早餐是一個健康且有效長期控制體重的方法。", options: ["O", "X"], correct: 1, note: "不吃早餐容易導致下一餐暴飲暴食，且會降低基礎代謝率，不利於長期減重。" },
+            { q: "感冒主要是由病毒引起的，因此服用抗生素（消炎藥）無法治療一般感冒。", options: ["O", "X"], correct: 0, note: "一般感冒由病毒引起，而抗生素是用來殺死細菌的，濫用抗生素反而會產生抗藥性。" },
+            { q: "天天喝純果汁可以完全取代直接吃新鮮水果，兩者的營養價值是一樣的。", options: ["O", "X"], correct: 1, note: "果汁在製作過程中會流失大量膳食纖維，且果糖吸收速度變快，容易導致血糖急遽上升。" },
+            { q: "運動後30分鐘內補充適量的蛋白質與碳水化合物，有助於肌肉修復與合成。", options: ["O", "X"], correct: 0, note: "運動後的黃金30分鐘內，補充「碳水：蛋白質 = 3~4：1」的食物，能有效加速肌肉修復。" },
+            { q: "只要體重在正常範圍內（BMI正常），就代表身體非常健康，不需要擔心體脂肪過高。", options: ["O", "X"], correct: 1, note: "BMI 正常仍可能是「隱性肥胖」（泡芙人），內臟脂肪過高同樣會增加心血管疾病風險。" },
+            { q: "口渴是身體缺水的最後警訊，平時應該定時補水，而不是等渴了才喝。", options: ["O", "X"], correct: 0, note: "當大腦發出「口渴」訊號時，身體細胞其實已經處於輕度缺水狀態。" },
+            { q: "熬夜後只要在週末睡久一點（補眠），就能完全補回對身體造成的傷害。", options: ["O", "X"], correct: 1, note: "熬夜會破壞生理時鐘與內分泌，週末補眠只能緩解疲勞感，無法逆轉對血管與大腦的慢性傷害。" },
+            { q: "電子菸不含焦油，所以對人體完全無害，可以用來當作健康的戒菸替代品。", options: ["O", "X"], correct: 1, note: "電子菸雖無焦油，內含成分仍具成癮性且傷肺。" },
+            { q: "高血壓通常沒有明顯症狀，因此被稱為「沉默的殺手」，定期量血壓才是唯一的確診方法。", options: ["O", "X"], correct: 0, note: "高血壓初期大多無感，長期忽視會傷害心腦血管，必須養成定期測量的習慣。" },
+            { q: "多吃維生素C可以完全預防感冒，只要每天補充就不會被傳染感冒。", options: ["O", "X"], correct: 1, note: "維生素C能輔助免疫系統，但並不能「完全預防」感冒，勤洗手、戴口罩才是關鍵。" },
+            { q: "只要少吃油炸食物就不會有高血脂的問題，吃甜食跟高血脂沒有關係。", options: ["O", "X"], correct: 1, note: "攝取過多精緻糖與甜食，肝臟會將其轉化為三酸甘油酯，同樣會導致高血脂。" },
+            { q: "天天喝大骨湯可以補充豐富的鈣質，是預防骨質疏鬆症的最佳飲食選擇。", options: ["O", "X"], correct: 1, note: "大骨湯的鈣質含量極低，反而含有較高的脂肪與重金屬（鉛），補鈣應選擇鮮奶或豆腐。" },
+            { q: "人在發燒時應該馬上蓋大被子捂汗，只要汗流出來發燒自然就會好了。", options: ["O", "X"], correct: 1, note: "發燒畏寒期後應適度散熱，盲目捂汗會阻礙散熱，可能導致體溫過高甚至中暑昏迷。" },
+            { q: "飯後立刻喝冰水或冰飲料會導致胃部血管收縮，長期下來容易引發消化不良。", options: ["O", "X"], correct: 0, note: "冰水會使胃壁血管短暫收縮、減緩腸胃蠕動，對腸胃敏感的人更容易引發胃痛或消化不良。" },
+            { q: "長期每天喝超過三杯黑咖啡，容易加速體內鈣質流失，增加骨質疏鬆的風險。", options: ["O", "X"], correct: 0, note: "咖啡因具利尿作用且會微幅影響鈣吸收，過量飲用（如每日超標）且鈣質攝取不足時易傷骨骼。" },
+            { q: "流鼻血時應該要把頭往後仰，並用衛生紙塞住，這樣才能有效阻止血液流出。", options: ["O", "X"], correct: 1, note: "頭後仰會使血液倒流進口咽部，易嗆入氣管或吞入胃部引起嘔吐。正確應是頭微前傾並壓迫鼻翼。" },
+            { q: "洗冷水澡可以燃燒更多脂肪並增強免疫力，每個人天天洗冷水澡對身體都只有好處。", options: ["O", "X"], correct: 1, note: "冷水澡雖能短暫刺激代謝，但血管劇烈收縮對高血壓、心血管疾病患者具極大風險。" },
+            { q: "每天只要有睡滿8個小時，不論是幾點躺下去睡（例如早上5點），對身體的修復效果都是一樣的。", options: ["O", "X"], correct: 1, note: "褪黑激素與多種荷爾盟分泌受光線與生理時鐘控制，晝夜顛倒即使睡飽，內分泌依然會失調。" },
+            { q: "吃太鹹（鈉攝取過高）是導致高血壓的主要原因之一，因此日常飲食應適度控鹽。", options: ["O", "X"], correct: 0, note: "過量的鈉會讓水分滯留在血管中，增加血液總量與血管壓力，進而引發高血壓。" },
+            { q: "每天坐著超過8小時且缺乏運動，會增加心血管疾病與糖尿病的罹患風險。", options: ["O", "X"], correct: 0, note: "久坐被世界衛生組織列為行為致病因子之一，會減緩血液循環，對代謝與心血管極為不利。" },
+            { q: "牙周病只會影響口腔健康，與全身健康與心血管疾病無關。", options: ["O", "X"], correct: 1, note: "牙周病菌會隨血液循環，增加心肌梗塞與中風的風險。" },
+            { q: "老年人為了避免關節磨損，應該盡量減少運動，多坐少動。", options: ["O", "X"], correct: 1, note: "適度運動能增強肌肉支撐關節，久坐反而會加速肌肉流失與引發肌少症。" },
+            { q: "蛋白質攝取越多越好，因為可以無限合成肌肉。", options: ["O", "X"], correct: 1, note: "身體單次吸收蛋白質有限，過量攝取會轉化為脂肪或增加腎臟負擔。" },
+            { q: "洗牙會讓牙縫變大，所以最好不要太常洗牙。", options: ["O", "X"], correct: 1, note: "洗牙是清除牙結石，感覺牙縫變大是因為發炎腫脹的牙齦消退後的正常現象。" },
+            { q: "BMI正常但腰圍超標的人，依然是心血管疾病的高危險群。", options: ["O", "X"], correct: 0, note: "腹部肥胖代表內臟脂肪過多，其引發代謝症候群的風險高於全身性均勻肥胖。" },
+            { q: "運動飲料含有電解質，平時不運動時當作開水喝可以補充體力與水分。", options: ["O", "X"], correct: 1, note: "運動飲料含糖量較高，非劇烈運動流汗時飲用反而會增加熱量負擔。" },
+            { q: "吃白飯比吃糙米飯更容易引起血糖快速波動。", options: ["O", "X"], correct: 0, note: "白米屬精緻澱粉，升糖指數(GI)較高，糙米富含膳食纖維能幫助穩定血糖。" },
+            { q: "預防骨質疏鬆，除了補充鈣質，還需要曬太陽獲取維生素D。", options: ["O", "X"], correct: 0, note: "維生素D能促進腸道吸收鈣質，缺乏維生素D補再多鈣也難以有效吸收。" },
+            { q: "只要每天吃綜合維他命，就算經常吃速食也不會營養不良。", options: ["O", "X"], correct: 1, note: "保健食品無法完全取代天然食物中豐富的植化素與膳食纖維。" },
+            { q: "糖尿病患者只要不吃甜食，就可以隨便吃麵包和白麵條。", options: ["O", "X"], correct: 1, note: "麵包與麵條都是精緻碳水化合物，消化後會快速轉化為糖分導致血糖上升。" },
+            { q: "常常用嘴巴呼吸容易導致口腔乾燥，進而增加蛀牙與牙周病風險。", options: ["O", "X"], correct: 0, note: "唾液有自淨與中和酸性的作用，口乾會讓口腔細菌更容易滋生。" },
+            { q: "老年人因為基礎代謝率下降，所以需要的蛋白質比年輕人少很多。", options: ["O", "X"], correct: 1, note: "長者為了預防肌少症，反而需要攝取充足且優質的蛋白質來維持肌肉量。" },
+            { q: "空腹運動可以燃燒更多脂肪，所以是減重最好的方式。", options: ["O", "X"], correct: 1, note: "空腹運動容易導致低血糖與肌肉流失，且整體燃脂效果並未顯著優於進食後。" },
+            { q: "只要血壓量起來降下來了，高血壓患者就可以自行停藥。", options: ["O", "X"], correct: 1, note: "高血壓多為慢性病，擅自停藥易導致血壓反彈，引發中風等危險，需遵從醫囑。" },
+            { q: "吃完東西立刻刷牙是對牙齒最好的保養方式。", options: ["O", "X"], correct: 1, note: "若吃了酸性食物，飯後立刻刷牙易磨損軟化的琺瑯質，建議先漱口，過半小時再刷。" },
+            { q: "抽菸不僅傷肺，還會導致牙齦血管收縮，掩蓋牙周病初期的流血症狀。", options: ["O", "X"], correct: 0, note: "尼古丁會導致微血管收縮，讓抽菸者不易察覺牙齦發炎流血的警訊。" },
+            { q: "為了控制總熱量，把一天三餐改成只吃一餐豐盛的晚餐是好方法。", options: ["O", "X"], correct: 1, note: "集中一餐進食易導致胰島素大量分泌，反而更容易讓身體將熱量囤積為脂肪。" },
+            { q: "喝大骨湯補鈣效果很差，喝一杯牛奶的鈣質遠勝過一大碗大骨湯。", options: ["O", "X"], correct: 0, note: "骨頭中的鈣質極難溶於水，且長時間熬煮可能反而溶出骨頭中的重金屬鉛。" },
+            { q: "如果有固定每天運動一小時的習慣，就算整天久坐也不會影響健康。", options: ["O", "X"], correct: 1, note: "久坐的危害是獨立的，即使有運動習慣，也應定時起身活動促進血液循環。" },
+            { q: "使用含氟牙膏是目前醫學證實最有效預防蛀牙的方法之一。", options: ["O", "X"], correct: 0, note: "氟離子能與牙齒結合強化琺瑯質，有效抵抗口腔酸性物質的侵蝕。" },
+            { q: "雞蛋含有膽固醇，所以一天絕對不能吃超過一顆。", options: ["O", "X"], correct: 1, note: "血液中的膽固醇有八成是人體自行合成，飲食影響較小，健康成人一天1-2顆無妨。" },
+            { q: "女性停經後因為賀爾盟變化，心血管疾病風險會顯著上升。", options: ["O", "X"], correct: 0, note: "雌激素有保護心血管的作用，停經後缺乏保護，女性的心血管風險會逐漸追上男性。" },
+            { q: "水果越甜代表熱量越高，所以吃不甜的水果就不會變胖。", options: ["O", "X"], correct: 1, note: "甜度受果糖、蔗糖比例影響，不甜的水果也可能含有大量碳水化合物與熱量。" },
+            { q: "只要是植物油（如大豆油、葵花油）就不會引發心血管疾病。", options: ["O", "X"], correct: 1, note: "植物油若攝取過量或經高溫烹調產生變質，依然會引發身體發炎與心血管問題。" },
+            { q: "肌少症是正常老化現象，無法透過後天努力改善。", options: ["O", "X"], correct: 1, note: "透過適當的阻力訓練與充足的蛋白質攝取，可以有效逆轉或延緩肌少症發生。" },
+            { q: "長期處於高壓環境下，身體會分泌皮質醇，容易導致腹部脂肪囤積。", options: ["O", "X"], correct: 0, note: "壓力賀爾蒙（皮質醇）會促使身體將能量以脂肪形式優先儲存於腹部。" },
+            { q: "晚上睡覺打呼很大聲甚至會暫停呼吸，可能是睡眠呼吸中止症，需就醫檢查。", options: ["O", "X"], correct: 0, note: "睡眠呼吸中止症會導致慢性缺氧，嚴重增加高血壓與心肌梗塞的風險。" },
+            { q: "只要多吃蔬菜，就不會有便秘的問題，不需要特別喝水。", options: ["O", "X"], correct: 1, note: "膳製纖維需要吸收水分才能膨脹軟化糞便，只吃菜不喝水反而會導致更嚴重的便秘。" },
+            { q: "無糖飲料中常添加的代糖（人工甜味劑），絕對健康且完全不會影響身體。", options: ["O", "X"], correct: 1, note: "長期攝取過多代糖可能影響腸道菌叢，並可能增加大腦對甜食的渴望與依賴。" },
+            { q: "老年人常常因為吞嚥功能退化而容易嗆咳，這是引發吸入性肺炎的主因之一。", options: ["O", "X"], correct: 0, note: "吞嚥困難會導致食物或含菌的唾液誤入氣管，進而引發嚴重的肺部感染。" },
+            { q: "想要練出肌肉，只要猛喝高蛋白粉，完全不用做重量訓練也會長肌肉。", options: ["O", "X"], correct: 1, note: "肌肉需要透過破壞（阻力訓練）與修復（蛋白質攝取）的過程才會生長。" },
+            { q: "長期使用手機姿勢不良造成的「烏龜頸」，不僅影響外觀，還可能引發頭痛與手麻。", options: ["O", "X"], correct: 0, note: "頸椎壓迫神經與周圍肌肉緊繃，會產生牽涉痛及神經傳導異常的問題。" },
+            { q: "只要沒有不舒服，健康檢查的紅字就不需要理會。", options: ["O", "X"], correct: 1, note: "許多慢性病（如高血脂、早期腎病）初期皆無明顯症狀，紅字是身體發出的提早警報。" },
+            { q: "反式脂肪常見於酥皮、糕點中，會升高壞膽固醇，對心血管危害極大。", options: ["O", "X"], correct: 0, note: "人工反式脂肪人體極難代謝，已被許多國家禁用或嚴格限制使用。" },
+            { q: "感冒時多運動流汗，可以把病毒逼出體外，讓感冒好得更快。", options: ["O", "X"], correct: 1, note: "感冒時免疫系統正在大量耗能作戰，此時劇烈運動會過度消耗體力，反而加重病情。" },
+            { q: "戴口罩不僅能預防呼吸道傳染病，也能減少PM2.5對呼吸道的刺激。", options: ["O", "X"], correct: 0, note: "醫療或防塵口罩具有過濾微粒的效果，能保護氣管與肺部免受空汙直接傷害。" },
+            { q: "兒童若乳牙蛀掉沒關係，反正之後會換成健康的恆牙。", options: ["O", "X"], correct: 1, note: "乳牙過早脫落或嚴重蛀牙會影響咀嚼、發音，甚至導致恆牙生長空間不足而排列不整。" },
+            { q: "因為果乾體積小，所以吃一大包果乾比吃新鮮水果更健康。", options: ["O", "X"], correct: 1, note: "果乾脫水後糖分高度濃縮，且市售常額外加糖，極易導致攝取熱量與糖分超標。" },
+            { q: "運動前進行動態暖身，比靜態拉筋更能有效減少運動傷害並提升表現。", options: ["O", "X"], correct: 0, note: "動態暖身能提高肌肉溫度與關節活動度，靜態拉筋則適合放在運動後收操進行。" },
+            { q: "吃太快會導致大腦來不及接收飽足感訊號，容易在不知不覺中吃下過多食物。", options: ["O", "X"], correct: 0, note: "胃部傳遞飽足感給大腦大約需要 20 分鐘，細嚼慢嚥有助於更好地控制總食量。" }
+        ];
+
+        let poolQuestions = [];
+        let poolIndex = 0;
+
+        function shuffleQuestions() {
+            poolQuestions = [...originalQuestions];
+            for (let i = poolQuestions.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [poolQuestions[i], poolQuestions[j]] = [poolQuestions[j], poolQuestions[i]];
+            }
+            poolIndex = 0;
+        }
+        
+        shuffleQuestions();
+
+        window.addEventListener("keydown", (e) => { 
+            if (e.code === "Space") {
+                if (isEnteringName || gamePaused || isReviewing || isViewingRules || gameOver || isViewingLeaderboard) return; 
+                handleAction(); 
+            }
+        });
+        canvas.addEventListener("mousedown", () => {
+            if (isEnteringName || gamePaused || isReviewing || isViewingRules || gameOver || isViewingLeaderboard) return; 
+            handleAction();
+        });
+
+        function handleAction() {
+            if (!gameStarted && !countdownActive) {
+                startStartCountdown();
+                return;
+            }
+            if (countdownActive) return;
+            bird.velocity = bird.lift;
+        }
+
+        function openRules() {
+            isViewingRules = true;
+            rulesContainer.style.display = "block";
+        }
+        
+        function closeRules() {
+            rulesContainer.style.display = "none";
+            isViewingRules = false;
+        }
+
+        function startStartCountdown() {
+            countdownActive = true;
+            countdownNumber = 3;
+            if (countdownTimerId) clearInterval(countdownTimerId);
+            countdownTimerId = setInterval(() => {
+                countdownNumber--;
+                if (countdownNumber <= 0) {
+                    clearInterval(countdownTimerId);
+                    countdownActive = false; 
+                    gameStarted = true; 
+                    bird.velocity = bird.lift;
+                    startGameTimer();
+                }
+            }, 1000);
+        }
+
+        function startGameTimer() {
+            if (gameTimerId) clearInterval(gameTimerId);
+            gameTimerId = setInterval(() => {
+                if (gamePaused || !gameStarted || gameOver) return;
+                gameTimeLeft--;
+                if (gameTimeLeft <= 0) {
+                    clearInterval(gameTimerId);
+                    gameTimeLeft = 0;
+                    triggerGameOver();
+                }
+            }, 1000);
+        }
+
+        function restartGame() {
+            location.reload();
+        }
+
+        function createPipe() {
+            let gap = 185;
+            let pipeWidth = Math.floor(Math.random() * 40) + 40;
+            let height = Math.floor(Math.random() * (canvas.height - gap - 120)) + 60;
+            pipes.push({ x: canvas.width, width: pipeWidth, top: height, bottom: canvas.height - height - gap, passed: false });
+            
+            let rand = Math.random();
+            if (rand < 0.45) {
+                items.push({ type: 'quiz', x: canvas.width + 10, y: height + gap / 2 - 15, w: 30, h: 30, collected: false });
+            } else if (rand > 0.70) {
+                items.push({ type: 'heart', x: canvas.width + 12, y: height + gap / 2 - 15, w: 25, h: 25, collected: false });
+            }
+        }
+
+        function takeDamage() {
+            if (invincible > 0) return;
+            lives--;
+            invincible = 30;
+            isGoldenGlow = false;
+            bird.velocity = -2; 
+            if (lives <= 0) {
+                triggerGameOver();
+            }
+        }
+
+        function triggerGameOver() {
+            gameOver = true;
+            saveScore(playerName, score, correctCount);
+            canvasLeaderboardBtn.style.display = "block";
+            canvasReviewBtn.style.display = "block"; 
+            canvasRestartBtn.style.display = "block"; 
+        }
+
+        function update() {
+            if (isEnteringName || isViewingRules || !gameStarted || gamePaused || gameOver) return;
+
+            if (feedbackTimer > 0) feedbackTimer--;
+            if (countdownActive) return;
+
+            bird.velocity += bird.gravity;
+            if (bird.velocity > 10) bird.velocity = 10;
+            bird.y += bird.velocity;
+            if (invincible > 0) invincible--;
+
+            // ★ 速度核心邏輯：每過 10 根柱子速度加 0.5（與分數完全脫鉤）
+            if (pipeCount >= 10) {
+                gameSpeed = 2 + (Math.floor(pipeCount / 10) * 0.5);
+                if (gameSpeed > 10) gameSpeed = 10;
+            } else {
+                gameSpeed = 2;
+            }
+
+            if (pipes.length === 0) {
+                createPipe();
+            } else {
+                let lastPipe = pipes[pipes.length - 1];
+                if (canvas.width - lastPipe.x >= 240) {
+                    createPipe();
+                }
+            }
+
+            for (let i = pipes.length - 1; i >= 0; i--) {
+                pipes[i].x -= gameSpeed;
+                if (invincible === 0 && bird.x + bird.w > pipes[i].x && bird.x < pipes[i].x + 50) {
+                    if (bird.y < pipes[i].top || bird.y + bird.h > canvas.height - pipes[i].bottom) {
+                        takeDamage();
+                    }
+                }
+                // 當成功飛過柱子時
+                if (!pipes[i].passed && pipes[i].x + 50 < bird.x) {
+                    pipes[i].passed = true;
+                    score++;       // 增加總得分
+                    pipeCount++;   // ★ 增加獨立的柱子計數器
+                }
+                if (pipes[i].x < -50) pipes.splice(i, 1);
+            }
+
+            for (let i = items.length - 1; i >= 0; i--) {
+                items[i].x -= gameSpeed;
+                
+                if (!items[i].collected && 
+                    bird.x < items[i].x + items[i].w && bird.x + bird.w > items[i].x &&
+                    bird.y < items[i].y + items[i].h && bird.y + bird.h > items[i].y) {
+                    
+                    items[i].collected = true;
+                    if (items[i].type === 'quiz') {
+                        triggerQuiz();
+                    } else if (items[i].type === 'heart') { 
+                        if (lives < maxLives) {
+                            lives++;
+                        } else {
+                            score += 3;
+                            setFeedback("+3分！", "#f1c40f", 30);
+                        }
+                    }
+                }
+                if (items[i].x < -50) items.splice(i, 1);
+            }
+
+            if (bird.y + bird.h > canvas.height) { triggerGameOver(); }
+            if (bird.y < 0) { bird.y = 0; takeDamage(); }
+
+            frame++;
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // 繪製水管
+            ctx.fillStyle = "#27ae60";
+            pipes.forEach(p => {
+                ctx.fillRect(p.x, 0, 50, p.top);
+                ctx.fillRect(p.x, canvas.height - p.bottom, 50, p.bottom);
+            });
+
+            // 繪製道具 (絕對置中)
+            items.forEach(it => {
+                if (!it.collected) {
+                    if (it.type === 'quiz') {
+                        ctx.fillStyle = "#e67e22"; 
+                        ctx.fillRect(it.x, it.y, it.w, it.h);
+                        
+                        ctx.save();
+                        ctx.fillStyle = "white"; 
+                        ctx.font = "bold 20px Arial"; 
+                        ctx.textAlign = "center";
+                        ctx.textBaseline = "middle";
+                        ctx.fillText("?", it.x + (it.w / 2), it.y + (it.h / 2));
+                        ctx.restore();
+                        
+                    } else if (it.type === 'heart') {
+                        ctx.save();
+                        ctx.font = "30px Arial";
+                        ctx.textAlign = "center";
+                        ctx.textBaseline = "middle";
+                        ctx.fillText("❤️", it.x + (it.w / 2), it.y + (it.h / 2) + 2);
+                        ctx.restore();
+                    }
+                }
+            });
+
+            // 繪製小鳥與無敵發光特效
+            ctx.save();
+            if (invincible > 0 && isGoldenGlow) {
+                ctx.shadowBlur = 20;
+                ctx.shadowColor = "#f39c12";
+                ctx.strokeStyle = "#fff";
+                ctx.lineWidth = 3;
+                ctx.strokeRect(bird.x, bird.y, bird.w, bird.h);
+                ctx.shadowBlur = 35;
+                ctx.shadowColor = "#f1c40f"; 
+            }
+            ctx.fillStyle = "#f1c40f"; 
+            ctx.fillRect(bird.x, bird.y, bird.w, bird.h);
+            ctx.restore();
+
+            // 繪製頂部 UI
+            ctx.textAlign = "left"; 
+            ctx.fillStyle = "white"; ctx.font = "bold 18px Arial";
+            ctx.fillText("Score: " + score, 20, 35);
+            ctx.fillText("Correct: " + correctCount, 20, 65); 
+            ctx.fillText("Life: " + "❤️".repeat(lives), 20, 95);
+
+            if (playerName && gameStarted) {
+                ctx.textAlign = "right";
+                ctx.fillStyle = "rgba(255,255,255,0.85)";
+                ctx.font = "bold 16px Arial";
+                ctx.fillText("👤 " + playerName, canvas.width - 15, 35);
+            }
+
+            if (gameStarted && !gameOver) {
+                const mins = Math.floor(gameTimeLeft / 60);
+                const secs = gameTimeLeft % 60;
+                const timeStr = mins + ":" + String(secs).padStart(2, "0");
+                ctx.save();
+                ctx.textAlign = "left";
+                if (gameTimeLeft <= 10) {
+                    ctx.fillStyle = frame % 20 < 10 ? "#e74c3c" : "#ff8c8c";
+                    ctx.font = "bold 22px Arial";
+                } else {
+                    ctx.fillStyle = "white";
+                    ctx.font = "bold 20px Arial";
+                }
+                ctx.fillText("⏱ " + timeStr, 15, canvas.height - 15);
+                ctx.restore();
+            }
+
+            if (feedbackTimer > 0) {
+                ctx.save();
+                ctx.textAlign = "center";
+                ctx.font = "bold 40px Arial";
+                ctx.fillStyle = feedbackColor;
+                ctx.strokeStyle = "black";
+                ctx.lineWidth = 3;
+                ctx.strokeText(feedbackText, canvas.width / 2, 200);
+                ctx.fillText(feedbackText, canvas.width / 2, 200);
+                ctx.restore();
+            }
+
+            if (countdownActive) {
+                ctx.fillStyle = "rgba(0,0,0,0.3)";
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                
+                ctx.save();
+                ctx.textAlign = "center";
+                ctx.fillStyle = "#f1c40f";
+                ctx.font = "bold 80px Arial";
+                ctx.strokeStyle = "white";
+                ctx.lineWidth = 5;
+                ctx.strokeText(countdownNumber, canvas.width / 2, canvas.height / 2 + 20);
+                ctx.fillText(countdownNumber, canvas.width / 2, canvas.height / 2 + 20);
+                
+                ctx.font = "bold 20px Arial";
+                ctx.fillStyle = "white";
+                ctx.fillText("遊戲準備開始...", canvas.width / 2, canvas.height / 2 + 80);
+                ctx.restore();
+            }
+
+            if (isViewingRules || isEnteringName) {
+                ctx.fillStyle = "rgba(0,0,0,0.6)"; 
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+            }
+
+            if (!gameStarted && !isViewingRules && !isEnteringName && !countdownActive) {
+                ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = "white"; ctx.textAlign = "center";
+                ctx.font = "30px Arial"; ctx.fillText("READY?", canvas.width / 2, 260);
+                ctx.font = "18px Arial"; ctx.fillText("按 空白鍵 或 點擊畫布 開始倒數", canvas.width / 2, 310);
+            }
+            
+            if (gameOver) {
+                ctx.fillStyle = "rgba(0,0,0,0.82)"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.textAlign = "center";
+
+                ctx.fillStyle = "#e74c3c";
+                ctx.font = "bold 46px Arial";
+                ctx.fillText("GAME OVER", canvas.width / 2, 185);
+
+                ctx.fillStyle = "#f1c40f";
+                ctx.font = "bold 20px Arial";
+                ctx.fillText("👤 " + playerName, canvas.width / 2, 222);
+
+                ctx.fillStyle = "white";
+                ctx.font = "20px Arial"; 
+                ctx.fillText("最終得分：" + score + " 分", canvas.width / 2, 258);
+                ctx.fillText("答對題數：" + correctCount + " 題", canvas.width / 2, 292);
+            }
+        }
+
+        function triggerQuiz() {
+            gamePaused = true;
+            currentQuestionObj = poolQuestions[poolIndex];
+            poolIndex++;
+            
+            if (poolIndex >= poolQuestions.length) { shuffleQuestions(); }
+            
+            document.getElementById("question").innerText = currentQuestionObj.q;
+            quizContainer.style.display = "block";
+            window.currentCorrect = currentQuestionObj.correct;
+
+            timeLeft = 10;
+            document.getElementById("timer").innerText = `倒數：${timeLeft}s`;
+            
+            quizTimer = setInterval(() => {
+                timeLeft--;
+                document.getElementById("timer").innerText = `倒數：${timeLeft}s`;
+                if (timeLeft <= 0) {
+                    clearInterval(quizTimer);
+                    handleQuizTimeout();
+                }
+            }, 1000);
+        }
+
+        function handleQuizTimeout() {
+            quizContainer.style.display = "none";
+            wrongQuestions.push({ ...currentQuestionObj, reason: "時間到未答" });
+            setFeedback("❌ 時間到！", "#e74c3c", 40); 
+            takeDamage();
+            startResumeCountdown();
+        }
+
+        function checkAnswer(idx) {
+            clearInterval(quizTimer); 
+            quizContainer.style.display = "none";
+            
+            if (idx === window.currentCorrect) {
+                correctCount++; 
+                invincible = 120;
+                isGoldenGlow = true;
+                
+                score += 5;
+                setFeedback("⭕ 答對 +5分！", "#2ecc71", 30);
+            } else {
+                wrongQuestions.push({ ...currentQuestionObj, reason: `你選擇了：${currentQuestionObj.options[idx]}` });
+                setFeedback("❌ 答錯了！", "#e74c3c", 40);
+                takeDamage(); 
+            }
+            startResumeCountdown();
+        }
+
+        function setFeedback(text, color, duration) {
+            feedbackText = text;
+            feedbackColor = color;
+            feedbackTimer = duration || 90; 
+        }
+
+        function startResumeCountdown() {
+            countdownActive = true;
+            countdownNumber = 3;
+            if (countdownTimerId) clearInterval(countdownTimerId);
+            countdownTimerId = setInterval(() => {
+                countdownNumber--;
+                if (countdownNumber <= 0) {
+                    clearInterval(countdownTimerId);
+                    countdownActive = false; 
+                    gamePaused = false; 
+                }
+            }, 1000);
+        }
+
+        function showReview() {
+            isReviewing = true;
+            reviewContent.innerHTML = "";
+            
+            if (wrongQuestions.length === 0) {
+                reviewContent.innerHTML = "<p style='color:#2ecc71; text-align:center; font-weight:bold;'>滿分！本次沒有任何錯題！</p>";
+            } else {
+                wrongQuestions.forEach((item, index) => {
+                    let div = document.createElement("div");
+                    div.className = "wrong-item";
+                    div.innerHTML = `
+                        <b>Q${index + 1}: ${item.q}</b><br>
+                        <span style="color:#e74c3c; font-size:14px; font-weight:bold;">(${item.reason})</span><br>
+                        <span style="color:#27ae60; font-weight:bold;">正確解答：【${item.options[item.correct]}】</span><br>
+                        <p style="margin: 5px 0 0 0; color:#555; font-size:14px; background:#fff; padding:8px; border-radius:4px;">💡 <b>觀念解析：</b>${item.note}</p>
+                    `;
+                    reviewContent.appendChild(div);
+                });
+            }
+            reviewContainer.style.display = "block";
+        }
+
+        function closeReview() {
+            reviewContainer.style.display = "none";
+            isReviewing = false;
+        }
+
+        function gameLoop() { 
+            update(); 
+            draw(); 
+            requestAnimationFrame(gameLoop); 
+        }
+        gameLoop();
+    </script>
+</body>
+</html>
